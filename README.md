@@ -59,7 +59,7 @@ raycast-reverse-mouse-direction/
    npm install
    ```
 
-2. 构建守护进程并打包插件（会将 Swift 二进制安装到 `~/Library/Application Support/raycast-reverse-mouse-direction/mouse-scroll-reverser`）：
+2. 构建守护进程并打包插件（会将 Swift 守护进程打包为无界面 `.app` bundle 安装到 `~/Library/Application Support/raycast-reverse-mouse-direction/MouseScrollReverser.app`）：
 
    ```bash
    npm run build
@@ -78,7 +78,7 @@ raycast-reverse-mouse-direction/
 ## 使用方式
 
 - 在 Raycast 中运行命令：**`Toggle Reverse Mouse Scroll`**（`no-view` 模式）
-  - **首次开启（未授权）**：自动触发 macOS 辅助功能权限弹窗并打开「系统设置 → 隐私与安全性 → 辅助功能」，勾选 `mouse-scroll-reverser` 后再次运行命令即可。
+  - **首次开启（未授权）**：自动通过 LaunchServices 触发 `MouseScrollReverser` 的 macOS 辅助功能权限弹窗并打开「系统设置 → 隐私与安全性 → 辅助功能」，勾选 **`MouseScrollReverser`** 后再次运行命令即可。
   - **未开启 → 开启**：加载 `LaunchAgent` 并启动后台守护进程，显示 HUD：`Mouse Scroll Reversal: ON`。
   - **已开启 → 关闭**：停止并卸载 `LaunchAgent` 且删除 plist，显示 HUD：`Mouse Scroll Reversal: OFF`。
 - **可选偏好设置**：在 Raycast 插件设置中可勾选 `Reverse Horizontal Scroll`，开启后将同时反转横向滚轮 / `Shift + 滚轮`（`Axis 2`）方向（修改后重新 Toggle 一次生效）。
@@ -94,7 +94,7 @@ raycast-reverse-mouse-direction/
   - 错误输出：`/tmp/raycast-reverse-mouse-direction.err.log`
 - **手动测试二进制权限与运行**：
   ```bash
-  "$HOME/Library/Application Support/raycast-reverse-mouse-direction/mouse-scroll-reverser" --check-permission
+  "$HOME/Library/Application Support/raycast-reverse-mouse-direction/MouseScrollReverser.app/Contents/MacOS/MouseScrollReverser" --check-permission
   ```
 
 ## 已知限制

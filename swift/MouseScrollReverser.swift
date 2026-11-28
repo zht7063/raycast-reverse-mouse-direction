@@ -129,6 +129,10 @@ func run() -> Never {
             print("trusted")
             exit(0)
         } else {
+            if modePromptPermission {
+                // Keep process alive briefly so TCC registers the app bundle in Accessibility settings.
+                usleep(500_000)
+            }
             writeStderr("Accessibility permission not granted.")
             exit(kExitNoPermission)
         }
