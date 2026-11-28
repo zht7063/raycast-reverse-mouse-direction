@@ -16,8 +16,8 @@
 采用 **TypeScript（Raycast 控制层）+ Swift（原生后台守护进程）** 架构：
 
 - **Raycast 插件层（TypeScript / `@raycast/api`）**：提供唯一的 `no-view` 命令，用于一键切换开关状态、弹出 HUD 提示，以及在缺少系统权限时引导授权。
-- **原生核心层（Swift / `CoreGraphics`）**：编译为极轻量的本地守护进程，通过 `CGEventTap` 拦截全局滚轮事件，仅对离散滚轮（普通鼠标）取反，触控板事件原样放行。
-- **进程管理（macOS `LaunchAgent`）**：统一负责单例运行、状态查询、异常拉起与开机自启。
+- **原生核心层（Swift / `CoreGraphics`）**：编译为极轻量的本地守护进程，通过 `CGEventTap` 拦截全局滚轮事件，仅对离散滚轮（`scrollWheelEventIsContinuous == 0`）取反，触控板事件原样放行；内置 `.tapDisabledByTimeout` / `.tapDisabledByUserInput` 自动恢复与 `SIGTERM`/`SIGINT` 优雅退出。
+- **进程管理（macOS `LaunchAgent`）**：统一负责单例运行、状态查询、异常拉起与开机自启；Raycast 侧通过文件锁防止连续快速 Toggle 产生竞态。
 
 详细技术设计与边界情况说明请见 [docs/DESIGN.md](docs/DESIGN.md)。
 
@@ -29,36 +29,75 @@
 - **Swift 工具链**：安装 Xcode Command Line Tools（`xcode-select --install`）即可使用 `swiftc`
 - **系统权限**：需在「系统设置 → 隐私与安全性 → 辅助功能（Accessibility）」中为守护进程授权
 
-## 规划目录结构
+## 目录结构
 
 ```text
 raycast-reverse-mouse-direction/
 ├── README.md
 ├── docs/
-│   └── DESIGN.md               # 架构设计、macOS 事件机制与开发清单
+│   ├── DESIGN.md                     # 架构设计、macOS 事件机制与开发清单
+│   └── HANDOFF.md                    # 开发交接文档
 ├── swift/
-│   └── MouseScrollReverser.swift # 原生 Swift 守护进程源码（规划）
+│   └── MouseScrollReverser.swift     # 原生 Swift 守护进程源码
+├── scripts/
+│   └── build-daemon.sh               # 编译、签名并安装守护进程到固定路径
 ├── src/
-│   ├── toggle.ts               # Raycast 主命令：一键开/关（规划）
+│   ├── toggle.ts                     # Raycast 主命令：一键开/关
 │   └── lib/
-│       └── daemon.ts           # LaunchAgent 启停、状态与权限管理（规划）
+│       └── daemon.ts                 # LaunchAgent 启停、状态与权限管理
 ├── assets/
-│   └── icon.png                # 插件图标（规划）
-└── package.json                # Raycast 插件配置与构建脚本（规划）
+│   └── icon.png                      # 插件图标
+├── package.json                      # Raycast 插件配置与构建脚本
+└── tsconfig.json                     # TypeScript 配置
 ```
 
-## 交互规划
+## 构建与安装
 
-- **唯一命令**：`Toggle Reverse Mouse Scroll`（`no-view` 模式）
-  - 当前未开启 → 启动后台守护进程 → 显示 HUD：`Mouse Scroll Reversal: ON`
-  - 当前已开启 → 停止并卸载后台守护进程 → 显示 HUD：`Mouse Scroll Reversal: OFF`
-  - 缺少辅助功能权限 → 触发 macOS 授权提示并引导至系统设置
+1. 安装依赖：
+
+   ```bash
+   npm install
+   ```
+
+2. 构建守护进程并打包插件（会将 Swift 二进制安装到 `~/Library/Application Support/raycast-reverse-mouse-direction/mouse-scroll-reverser`）：
+
+   ```bash
+   npm run build
+   ```
+
+3. 导入到 Raycast：
+   - 方式一（开发模式，推荐本地调试）：运行 `npm run dev`，Raycast 会自动加载本插件。
+   - 方式二（手动导入）：在 Raycast 中搜索并运行 `Import Extension`，选择本仓库根目录。
+
+> **提示（本地代码签名，可选）**：默认使用 ad-hoc 签名（`-`）。如果后续频繁重新编译守护进程，可通过环境变量指定钥匙串中的本地代码签名证书，避免 macOS 重复要求勾选辅助功能权限：
+>
+> ```bash
+> CODESIGN_IDENTITY="Your Local Cert Name" npm run build:daemon
+> ```
+
+## 使用方式
+
+- 在 Raycast 中运行命令：**`Toggle Reverse Mouse Scroll`**（`no-view` 模式）
+  - **首次开启（未授权）**：自动触发 macOS 辅助功能权限弹窗并打开「系统设置 → 隐私与安全性 → 辅助功能」，勾选 `mouse-scroll-reverser` 后再次运行命令即可。
+  - **未开启 → 开启**：加载 `LaunchAgent` 并启动后台守护进程，显示 HUD：`Mouse Scroll Reversal: ON`。
+  - **已开启 → 关闭**：停止并卸载 `LaunchAgent` 且删除 plist，显示 HUD：`Mouse Scroll Reversal: OFF`。
+- **可选偏好设置**：在 Raycast 插件设置中可勾选 `Reverse Horizontal Scroll`，开启后将同时反转横向滚轮 / `Shift + 滚轮`（`Axis 2`）方向（修改后重新 Toggle 一次生效）。
+
+## 排查与调试
+
+- **查看 LaunchAgent 状态**：
+  ```bash
+  launchctl print gui/$(id -u)/com.local.raycast-reverse-mouse-direction
+  ```
+- **查看守护进程日志**：
+  - 标准输出：`/tmp/raycast-reverse-mouse-direction.out.log`
+  - 错误输出：`/tmp/raycast-reverse-mouse-direction.err.log`
+- **手动测试二进制权限与运行**：
+  ```bash
+  "$HOME/Library/Application Support/raycast-reverse-mouse-direction/mouse-scroll-reverser" --check-permission
+  ```
 
 ## 已知限制
 
 - **不支持直接上架 Raycast Store**：官方商店限制常驻后台守护进程与预编译二进制分发，本项目定位于**本地自用 / 独立开源发布**。
 - **暂不包含妙控鼠标（Magic Mouse）**：妙控鼠标发送的是连续滚动事件，与触控板一致；初版仅针对带实体滚轮的普通鼠标。
-
-## 下一步开发
-
-请基于 `main` 创建新分支，参照 [docs/DESIGN.md](docs/DESIGN.md) 中的分阶段开发清单逐步实现。

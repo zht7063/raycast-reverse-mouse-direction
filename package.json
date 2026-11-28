@@ -1,0 +1,47 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "raycast-reverse-mouse-direction",
+  "title": "Reverse Mouse Direction",
+  "description": "Toggle Windows-style scroll wheel direction for standard mice while preserving macOS trackpad natural scrolling.",
+  "icon": "icon.png",
+  "author": "local",
+  "categories": [
+    "System"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "toggle",
+      "title": "Toggle Reverse Mouse Scroll",
+      "description": "Toggle scroll wheel direction reversal for standard mice",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "reverseHorizontal",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "title": "Reverse Horizontal Scroll",
+      "label": "Also reverse horizontal scroll (Axis 2 / Shift + Wheel)",
+      "description": "When enabled, horizontal mouse wheel and Shift + scroll wheel directions are also reversed."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.93.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  },
+  "scripts": {
+    "build:daemon": "bash scripts/build-daemon.sh",
+    "build": "npm run build:daemon && ray build -e dist",
+    "dev": "npm run build:daemon && ray develop",
+    "typecheck": "tsc --noEmit"
+  }
+}
